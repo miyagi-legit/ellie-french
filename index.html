@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mot à mot</title>
+<meta name="claude:search" content="A French vocabulary flashcard app for Year 7 and 8 students. It shows an English word, reveals the French with its gender, and the learner marks it right or wrong; a Leitner box system brings back missed words more often. It has topic filters, French audio, progress stats, list import and a backup option. Deep blue with white cards and a red accent, like a spaced-repetition app such as Anki.">
+<meta name="theme-color" content="#1b2a6b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mot à mot">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#1b2a6b;--bg2:#24368a;--card:light-dark(#ffffff,#1e2650);--ink:light-dark(#141a3a,#eef1ff);--soft:light-dark(#5b6386,#a9b1d8);--line:light-dark(#e3e6f3,#323c75);--red:#ef4135;--sky:#8fb3ff;--ok:#1f9d61;--panel:light-dark(#f4f6ff,#161d42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:#fff;font:16px/1.5 Outfit,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 16px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#app{display:flex;flex-direction:column;min-height:100%;max-width:560px;margin:0 auto;padding:env(safe-area-inset-top) 16px 0}
+header{display:flex;align-items:center;gap:12px;padding:14px 2px 8px}
+header h1{margin:0;font-size:26px;line-height:1.05;font-weight:800;letter-spacing:-.01em;flex:1}
+header h1 span{color:var(--red)}
+.pill{background:rgba(255,255,255,.12);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+main{flex:1;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+section{display:none}section.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;background:#121d52;display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);z-index:5}
+nav div{display:flex;width:100%;max-width:560px}
+nav button{flex:1;background:none;color:#aab4e6;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;padding:6px 4px;border-radius:12px}
+nav button svg{width:24px;height:24px}
+nav button.on{color:#fff;background:rgba(255,255,255,.1)}
+/* practice */
+.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px;font-size:14px;color:#c9d2ff}
+.meta b{color:#fff}
+.scene{perspective:1200px;margin:6px 0 16px}
+.card{position:relative;height:min(52vh,380px);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);color:var(--ink);border-radius:26px;box-shadow:0 18px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 22px}
+.back{transform:rotateY(180deg)}
+.lab{position:absolute;top:16px;left:18px;right:18px;display:flex;justify-content:space-between;font-size:13px;color:var(--soft);font-weight:600}
+.box{display:inline-flex;gap:3px;align-items:center}
+.box i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.box i.f{background:var(--red)}
+.word{font-size:clamp(28px,8.5vw,42px);font-weight:700;line-height:1.12;overflow-wrap:anywhere}
+.hint{margin-top:14px;color:var(--soft);font-size:15px}
+.chip{display:inline-block;margin-top:14px;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700}
+.chip.m{background:#dfe8ff;color:#1d47c9}.chip.f{background:#ffe1df;color:#c22a1f}
+.say{position:absolute;bottom:14px;right:14px;background:var(--panel);color:var(--ink);width:48px;height:48px;padding:0;border-radius:50%;display:grid;place-items:center}
+.say svg{width:22px;height:22px}
+.small{font-size:15px;color:var(--soft);margin-top:10px}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.acts button{min-height:64px;font-size:19px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:8px}
+.no{background:#fff;color:var(--red)}
+.yes{background:var(--ok);color:#fff}
+.reveal{grid-column:1/-1;background:var(--red);color:#fff}
+.under{display:flex;justify-content:space-between;align-items:center;margin-top:10px;min-height:44px}
+.link{background:none;color:#c9d2ff;padding:8px 4px;font-weight:600;font-size:15px}
+.toast{color:#c9d2ff;font-size:14px}
+/* panels */
+.panel{background:var(--card);color:var(--ink);border-radius:22px;padding:18px;margin-bottom:14px}
+.panel h2{margin:0 0 4px;font-size:21px;line-height:1.15}
+.panel p{margin:4px 0 12px;color:var(--soft);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.seg{display:flex;background:var(--panel);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;background:none;color:var(--soft);padding:8px 6px;font-size:15px;min-height:40px;border-radius:11px}
+.seg button.on{background:var(--bg);color:#fff}
+.tps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tp{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--panel);color:var(--ink);border:2px solid transparent;padding:10px 12px;border-radius:14px;font-size:15px}
+.tp small{color:var(--soft);font-weight:400;font-size:13px}
+.tp.on{border-color:var(--red);background:light-dark(#fff3f2,#2b2350)}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px;width:100%}
+.bar b{display:block;height:100%;background:var(--red)}
+.btn{background:var(--bg);color:#fff}
+.btn2{background:var(--panel);color:var(--ink)}
+.danger{background:none;color:var(--red);border:2px solid var(--red)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:6px}
+.big div{background:var(--panel);border-radius:16px;padding:12px}
+.big b{display:block;font-size:30px;line-height:1.1}
+.big span{font-size:13px;color:var(--soft)}
+.boxes{display:flex;align-items:flex-end;gap:8px;height:130px;margin:10px 0 4px}
+.boxes div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:13px;color:var(--soft)}
+.boxes i{display:block;width:100%;background:var(--bg);border-radius:8px 8px 4px 4px;min-height:4px}
+.boxes div:last-child i{background:var(--ok)}
+.boxes em{font-style:normal;font-weight:700;color:var(--ink)}
+.tr{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.tr:last-child{border-bottom:0}
+.tr span:last-child{text-align:right;font-weight:600}
+.tr small{color:var(--soft)}
+.tl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+input[type=search],textarea,select{width:100%;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+textarea{min-height:130px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+label.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-weight:600}
+label.sw input{width:24px;height:24px;accent-color:var(--red)}
+.done{text-align:center}
+.done .word{font-size:28px}
+.modal{position:fixed;inset:0;background:rgba(5,10,40,.6);display:none;align-items:flex-end;justify-content:center;z-index:9;padding:16px}
+.modal.on{display:flex}
+.modal .panel{width:100%;max-width:520px;margin-bottom:env(safe-area-inset-bottom)}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>Mot <span>à</span> mot</h1><div class="pill" id="streak">🔥 0</div></header>
+<main>
+<section id="v-practice" class="on">
+  <div class="meta" id="meta"></div>
+  <div class="scene"><div class="card" id="card">
+    <div class="face front" id="front"></div>
+    <div class="face back" id="back"></div>
+  </div></div>
+  <div class="acts" id="acts"></div>
+  <div class="under"><button class="link" id="undo" hidden>↶ Undo last answer</button><span class="toast" id="toast"></span></div>
+</section>
+
+<section id="v-topics">
+  <div class="panel">
+    <h2>What to practise</h2>
+    <p>Pick one topic for this week's list, or several. Nothing picked means every word.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn2" id="allT">All topics</button></div>
+    <div class="tps" id="tps"></div>
+  </div>
+  <div class="panel">
+    <h2>Direction</h2>
+    <p>Tests ask both ways, so switch to "Both" once English → French feels easy.</p>
+    <div class="seg" id="dir"><button data-d="ef">English → French</button><button data-d="fe">French → English</button><button data-d="mix">Both</button></div>
+  </div>
+</section>
+
+<section id="v-stats"></section>
+
+<section id="v-words">
+  <div class="panel">
+    <h2>Word list</h2>
+    <p id="wcount"></p>
+    <input type="search" id="q" placeholder="Search English or French" autocomplete="off">
+    <div id="wl" style="margin-top:8px"></div>
+  </div>
+  <div class="panel">
+    <h2>Add words</h2>
+    <p>One word per line: <b>english, french, topic</b>. For example: <i>the apple, la pomme, Food</i>. Paste straight from a school list.</p>
+    <textarea id="imp" placeholder="the bus, le bus, Transport&#10;the plane, l'avion (m), Transport"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn" id="addW">Add to my words</button><button class="btn2" id="repW">Replace whole list</button></div>
+    <p class="toast" id="impMsg" style="color:var(--soft)"></p>
+    <button class="link" id="restoreW" style="color:var(--soft)">Restore the built-in word list</button>
+  </div>
+</section>
+
+<section id="v-settings">
+  <div class="panel">
+    <h2>Sound</h2>
+    <label class="sw">Say the French when the card flips <input type="checkbox" id="auto"></label>
+    <p id="voiceMsg"></p>
+  </div>
+  <div class="panel">
+    <h2>Back up progress</h2>
+    <p>Progress lives on this phone only. Save a backup now and then, for example into Notes or an email to yourself.</p>
+    <div class="row"><button class="btn" id="dl">Save backup file</button><button class="btn2" id="cp">Copy backup</button></div>
+    <p class="toast" id="bkMsg" style="color:var(--soft)"></p>
+    <h2 style="margin-top:14px">Restore</h2>
+    <p>Choose a backup file, or paste a copied backup below.</p>
+    <input type="file" id="file" accept=".json,application/json,text/plain">
+    <textarea id="paste" placeholder="Paste backup here" style="margin-top:10px;min-height:80px"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn2" id="rs">Restore from pasted text</button></div>
+  </div>
+  <div class="panel">
+    <h2>Start again</h2>
+    <p>Wipes all progress but keeps the word list.</p>
+    <button class="danger" id="reset">Reset progress</button>
+  </div>
+</section>
+</main>
+</div>
+
+<nav><div id="nav">
+  <button data-v="practice" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 2h12a2 2 0 0 1 2 2v12"/></svg>Practise</button>
+  <button data-v="topics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Topics</button>
+  <button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Progress</button>
+  <button data-v="words"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg>Words</button>
+  <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</div></nav>
+
+<div class="modal" id="modal"><div class="panel"><h2 id="mT"></h2><p id="mP"></p><div class="row" id="mB"></div></div></div>
+
+<script>
+{
+const SEED = [["hello / good morning","bonjour","Greetings"],["hi / bye (informal)","salut","Greetings"],["goodbye","au revoir","Greetings"],["good evening","bonsoir","Greetings"],["good night","bonne nuit","Greetings"],["please (to a friend)","s'il te plaît","Greetings"],["please (polite)","s'il vous plaît","Greetings"],["thank you","merci","Greetings"],["you're welcome","de rien","Greetings"],["How are you?","Comment ça va ?","Greetings"],["I'm fine","Ça va bien","Greetings"],["see you soon","à bientôt","Greetings"],["see you tomorrow","à demain","Greetings"],["My name is…","Je m'appelle…","Greetings"],["What's your name?","Comment tu t'appelles ?","Greetings"],["How old are you?","Quel âge as-tu ?","Greetings"],["I am twelve years old","J'ai douze ans","Greetings"],["yes","oui","Greetings"],["no","non","Greetings"],["one","un","Numbers"],["two","deux","Numbers"],["three","trois","Numbers"],["four","quatre","Numbers"],["five","cinq","Numbers"],["six","six","Numbers"],["seven","sept","Numbers"],["eight","huit","Numbers"],["nine","neuf","Numbers"],["ten","dix","Numbers"],["eleven","onze","Numbers"],["twelve","douze","Numbers"],["thirteen","treize","Numbers"],["fourteen","quatorze","Numbers"],["fifteen","quinze","Numbers"],["sixteen","seize","Numbers"],["seventeen","dix-sept","Numbers"],["twenty","vingt","Numbers"],["twenty-one","vingt et un","Numbers"],["thirty","trente","Numbers"],["forty","quarante","Numbers"],["fifty","cinquante","Numbers"],["sixty","soixante","Numbers"],["seventy","soixante-dix","Numbers"],["eighty","quatre-vingts","Numbers"],["ninety","quatre-vingt-dix","Numbers"],["one hundred","cent","Numbers"],["Monday","lundi","Days & months"],["Tuesday","mardi","Days & months"],["Wednesday","mercredi","Days & months"],["Thursday","jeudi","Days & months"],["Friday","vendredi","Days & months"],["Saturday","samedi","Days & months"],["Sunday","dimanche","Days & months"],["January","janvier","Days & months"],["February","février","Days & months"],["March","mars","Days & months"],["April","avril","Days & months"],["May","mai","Days & months"],["June","juin","Days & months"],["July","juillet","Days & months"],["August","août","Days & months"],["September","septembre","Days & months"],["October","octobre","Days & months"],["November","novembre","Days & months"],["December","décembre","Days & months"],["my birthday","mon anniversaire","Days & months"],["mother","la mère","Family & friends"],["father","le père","Family & friends"],["brother","le frère","Family & friends"],["sister","la sœur","Family & friends"],["grandmother","la grand-mère","Family & friends"],["grandfather","le grand-père","Family & friends"],["parents","les parents (m)","Family & friends"],["uncle","l'oncle (m)","Family & friends"],["aunt","la tante","Family & friends"],["cousin (boy)","le cousin","Family & friends"],["cousin (girl)","la cousine","Family & friends"],["son","le fils","Family & friends"],["daughter / girl","la fille","Family & friends"],["boy","le garçon","Family & friends"],["family","la famille","Family & friends"],["baby","le bébé","Family & friends"],["friend (boy)","l'ami (m)","Family & friends"],["friend (girl)","l'amie (f)","Family & friends"],["school (primary)","l'école (f)","School"],["high school (Years 7–10)","le collège","School"],["maths","les maths (f)","School"],["English (subject)","l'anglais (m)","School"],["French (subject)","le français","School"],["history","l'histoire (f)","School"],["geography","la géographie","School"],["science","les sciences (f)","School"],["art","les arts plastiques (m)","School"],["music","la musique","School"],["PE / sport","l'EPS (f)","School"],["drama","le théâtre","School"],["teacher","le professeur / la professeure","School"],["pen","le stylo","School"],["pencil","le crayon","School"],["book","le livre","School"],["exercise book","le cahier","School"],["ruler","la règle","School"],["eraser / rubber","la gomme","School"],["pencil case","la trousse","School"],["schoolbag","le cartable","School"],["calculator","la calculatrice","School"],["computer","l'ordinateur (m)","School"],["board (whiteboard)","le tableau","School"],["scissors","les ciseaux (m)","School"],["glue","la colle","School"],["homework","les devoirs (m)","School"],["red","rouge","Colours"],["blue","bleu / bleue","Colours"],["green","vert / verte","Colours"],["yellow","jaune","Colours"],["black","noir / noire","Colours"],["white","blanc / blanche","Colours"],["orange (colour)","orange","Colours"],["pink","rose","Colours"],["purple","violet / violette","Colours"],["grey","gris / grise","Colours"],["brown","marron","Colours"],["What colour is it?","C'est de quelle couleur ?","Colours"],["dog","le chien","Animals"],["cat","le chat","Animals"],["horse","le cheval","Animals"],["horses","les chevaux (m)","Animals"],["bird","l'oiseau (m)","Animals"],["fish","le poisson","Animals"],["rabbit","le lapin","Animals"],["mouse","la souris","Animals"],["cow","la vache","Animals"],["pig","le cochon","Animals"],["sheep","le mouton","Animals"],["duck","le canard","Animals"],["hen","la poule","Animals"],["snake","le serpent","Animals"],["guinea pig","le cochon d'Inde","Animals"],["tortoise / turtle","la tortue","Animals"],["lion","le lion","Animals"],["elephant","l'éléphant (m)","Animals"],["monkey","le singe","Animals"],["kangaroo","le kangourou","Animals"],["Do you have a pet?","Tu as un animal ?","Animals"],["bread","le pain","Food & drink"],["cheese","le fromage","Food & drink"],["apple","la pomme","Food & drink"],["banana","la banane","Food & drink"],["orange (fruit)","l'orange (f)","Food & drink"],["strawberry","la fraise","Food & drink"],["milk","le lait","Food & drink"],["water","l'eau (f)","Food & drink"],["orange juice","le jus d'orange","Food & drink"],["coffee","le café","Food & drink"],["tea","le thé","Food & drink"],["hot chocolate","le chocolat chaud","Food & drink"],["chicken (to eat)","le poulet","Food & drink"],["egg","l'œuf (m)","Food & drink"],["rice","le riz","Food & drink"],["pasta","les pâtes (f)","Food & drink"],["cake","le gâteau","Food & drink"],["ice cream","la glace","Food & drink"],["butter","le beurre","Food & drink"],["jam","la confiture","Food & drink"],["vegetables","les légumes (m)","Food & drink"],["potato","la pomme de terre","Food & drink"],["carrot","la carotte","Food & drink"],["tomato","la tomate","Food & drink"],["chips / fries","les frites (f)","Food & drink"],["breakfast","le petit-déjeuner","Food & drink"],["lunch","le déjeuner","Food & drink"],["dinner","le dîner","Food & drink"],["I'm hungry","J'ai faim","Food & drink"],["I'm thirsty","J'ai soif","Food & drink"],["house","la maison","House"],["flat / apartment","l'appartement (m)","House"],["bedroom","la chambre","House"],["kitchen","la cuisine","House"],["bathroom","la salle de bains","House"],["living room","le salon","House"],["dining room","la salle à manger","House"],["garden","le jardin","House"],["garage","le garage","House"],["toilet","les toilettes (f)","House"],["bed","le lit","House"],["table","la table","House"],["chair","la chaise","House"],["door","la porte","House"],["window","la fenêtre","House"],["stairs","l'escalier (m)","House"],["football / soccer","le foot","Hobbies & sport"],["tennis","le tennis","Hobbies & sport"],["basketball","le basket","Hobbies & sport"],["swimming","la natation","Hobbies & sport"],["horse riding","l'équitation (f)","Hobbies & sport"],["cycling / bike","le vélo","Hobbies & sport"],["video games","les jeux vidéo (m)","Hobbies & sport"],["to play (a sport)","jouer au…","Hobbies & sport"],["to play (an instrument)","jouer du… / de la…","Hobbies & sport"],["to swim","nager","Hobbies & sport"],["to read","lire","Hobbies & sport"],["to dance","danser","Hobbies & sport"],["to sing","chanter","Hobbies & sport"],["to listen to music","écouter de la musique","Hobbies & sport"],["to watch TV","regarder la télé","Hobbies & sport"],["I like…","J'aime…","Hobbies & sport"],["I don't like…","Je n'aime pas…","Hobbies & sport"],["I love…","J'adore…","Hobbies & sport"],["I hate…","Je déteste…","Hobbies & sport"],["my favourite hobby","mon passe-temps préféré","Hobbies & sport"],["What's the weather like?","Quel temps fait-il ?","Weather & seasons"],["it's nice weather","il fait beau","Weather & seasons"],["it's bad weather","il fait mauvais","Weather & seasons"],["it's hot","il fait chaud","Weather & seasons"],["it's cold","il fait froid","Weather & seasons"],["it's raining","il pleut","Weather & seasons"],["it's snowing","il neige","Weather & seasons"],["it's windy","il y a du vent","Weather & seasons"],["it's sunny","il y a du soleil","Weather & seasons"],["it's cloudy","il y a des nuages","Weather & seasons"],["spring","le printemps","Weather & seasons"],["summer","l'été (m)","Weather & seasons"],["autumn","l'automne (m)","Weather & seasons"],["winter","l'hiver (m)","Weather & seasons"],["in summer","en été","Weather & seasons"],["in spring","au printemps","Weather & seasons"],["T-shirt","le tee-shirt","Clothes"],["shirt","la chemise","Clothes"],["trousers","le pantalon","Clothes"],["jeans","le jean","Clothes"],["shorts","le short","Clothes"],["skirt","la jupe","Clothes"],["dress","la robe","Clothes"],["jumper","le pull","Clothes"],["jacket","la veste","Clothes"],["coat","le manteau","Clothes"],["shoes","les chaussures (f)","Clothes"],["trainers / sneakers","les baskets (f)","Clothes"],["socks","les chaussettes (f)","Clothes"],["hat","le chapeau","Clothes"],["cap","la casquette","Clothes"],["school uniform","l'uniforme scolaire (m)","Clothes"],["town / city","la ville","Town & places"],["shop","le magasin","Town & places"],["supermarket","le supermarché","Town & places"],["bakery","la boulangerie","Town & places"],["cinema","le cinéma","Town & places"],["park","le parc","Town & places"],["beach","la plage","Town & places"],["library","la bibliothèque","Town & places"],["swimming pool","la piscine","Town & places"],["restaurant","le restaurant","Town & places"],["hospital","l'hôpital (m)","Town & places"],["train station","la gare","Town & places"],["church","l'église (f)","Town & places"],["post office","la poste","Town & places"],["museum","le musée","Town & places"],["street","la rue","Town & places"],["bank","la banque","Town & places"],["Where is…?","Où est… ?","Town & places"],["head","la tête","Body"],["eye","l'œil (m)","Body"],["eyes","les yeux (m)","Body"],["nose","le nez","Body"],["mouth","la bouche","Body"],["ear","l'oreille (f)","Body"],["hair","les cheveux (m)","Body"],["hand","la main","Body"],["arm","le bras","Body"],["leg","la jambe","Body"],["foot","le pied","Body"],["back","le dos","Body"],["stomach / tummy","le ventre","Body"],["tooth","la dent","Body"],["I have a headache","J'ai mal à la tête","Body"],["What time is it?","Quelle heure est-il ?","Time"],["It's one o'clock","Il est une heure","Time"],["It's two o'clock","Il est deux heures","Time"],["quarter past","et quart","Time"],["half past","et demie","Time"],["quarter to","moins le quart","Time"],["midday","midi","Time"],["midnight","minuit","Time"],["morning","le matin","Time"],["afternoon","l'après-midi (m)","Time"],["evening","le soir","Time"],["today","aujourd'hui","Time"],["tomorrow","demain","Time"],["yesterday","hier","Time"],["the weekend","le week-end","Time"],["now","maintenant","Time"],["always","toujours","Time"],["often","souvent","Time"],["sometimes","parfois","Time"]];
+const KEY = 'motamot.v1';
+const W = [0, 32, 12, 5, 2, 1];          // pick weight for Leitner boxes 1–5
+const NEW_WHEN_LEARNING_BELOW = 8;        // introduce new words while fewer than this are in boxes 1–2
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+
+// ---------- storage ----------
+let mem = null;
+function load() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!s && mem) s = mem;
+  s = s || {};
+  s.v = 1; s.prog = s.prog || {}; s.days = s.days || {};
+  s.set = Object.assign({ dir: 'ef', topics: [], auto: false }, s.set || {});
+  if (!Array.isArray(s.words)) s.words = null;
+  return s;
+}
+function save() {
+  mem = S;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+let S = load();
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
+// ---------- words ----------
+const words = () => (S.words || SEED).map(([en, fr, tp]) => ({ en, fr, tp: tp || 'My words', id: en + '|' + fr }));
+const topicsOf = list => [...new Set(list.map(w => w.tp))];
+function gender(fr) {
+  if (/\((m)\)\s*$/.test(fr)) return 'm';
+  if (/\((f)\)\s*$/.test(fr)) return 'f';
+  if (/\//.test(fr)) return '';
+  if (/^(le|un) /i.test(fr)) return 'm';
+  if (/^(la|une) /i.test(fr)) return 'f';
+  return '';
+}
+const clean = fr => fr.replace(/\s*\((m|f)\)\s*$/, '');
+const spoken = fr => clean(fr).replace(/…/g, '').replace(/\s\/\s/g, ', ');
+
+// ---------- scheduling (Leitner) ----------
+function deck() {
+  const list = words().filter(w => !S.set.topics.length || S.set.topics.includes(w.tp));
+  const dirs = S.set.dir === 'mix' ? ['ef', 'fe'] : [S.set.dir];
+  const out = [];
+  for (const w of list) for (const d of dirs) out.push({ ...w, d, k: w.id + '>' + d });
+  return out;
+}
+let recent = [];
+function pick() {
+  const all = deck();
+  if (!all.length) return null;
+  const seen = all.filter(c => S.prog[c.k]);
+  const unseen = all.filter(c => !S.prog[c.k]);
+  const learning = seen.filter(c => S.prog[c.k].b <= 2).length;
+  let pool = seen.map(c => [c, W[S.prog[c.k].b]]);
+  if (unseen.length && (learning < NEW_WHEN_LEARNING_BELOW || !seen.length)) {
+    const n = Math.max(1, NEW_WHEN_LEARNING_BELOW - learning);
+    shuffle(unseen).slice(0, n).forEach(c => pool.push([c, W[1]]));
+  }
+  const fresh = pool.filter(([c]) => !recent.includes(c.k));
+  if (fresh.length) pool = fresh;
+  let t = pool.reduce((a, [, w]) => a + w, 0), r = Math.random() * t;
+  for (const [c, w] of pool) { if ((r -= w) <= 0) return c; }
+  return pool[pool.length - 1][0];
+}
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ---------- practice view ----------
+let cur = null, shown = false, last = null, sess = { n: 0, ok: 0 };
+const dots = b => '<span class="box" aria-label="Box ' + b + ' of 5">' + [1,2,3,4,5].map(i => '<i class="' + (i <= b ? 'f' : '') + '"></i>').join('') + '</span>';
+const spk = '<button class="say" data-say aria-label="Hear it in French"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>';
+function chip(fr) { const g = gender(fr); return g ? '<span class="chip ' + g + '">' + (g === 'm' ? 'masculine' : 'feminine') + '</span>' : ''; }
+function next() {
+  cur = pick(); shown = false;
+  $('#card').classList.remove('flip');
+  renderCard();
+}
+function renderCard() {
+  const meta = $('#meta');
+  const n = deck().length;
+  const tl = S.set.topics.length ? (S.set.topics.length === 1 ? S.set.topics[0] : S.set.topics.length + ' topics') : 'All topics';
+  meta.innerHTML = '<span class="pill">' + esc(tl) + '</span><span class="pill">' + ({ef:'EN → FR',fe:'FR → EN',mix:'Both ways'})[S.set.dir] + '</span><span>Today <b>' + (S.days[today()] || 0) + '</b>' + (sess.n ? ' · ' + Math.round(100 * sess.ok / sess.n) + '% right' : '') + '</span>';
+  if (!cur) {
+    $('#front').innerHTML = '<div class="done"><div class="word">No words here</div><p class="small">Pick a topic in Topics, or add words in Words.</p></div>';
+    $('#back').innerHTML = ''; $('#acts').innerHTML = ''; return;
+  }
+  const p = S.prog[cur.k], b = p ? p.b : 0;
+  const lab = '<div class="lab"><span>' + esc(cur.tp) + '</span>' + (p ? dots(b) : '<span>New word</span>') + '</div>';
+  const fr = '<div class="word" lang="fr">' + esc(clean(cur.fr)) + '</div>' + chip(cur.fr);
+  const en = '<div class="word">' + esc(cur.en) + '</div>';
+  if (cur.d === 'ef') {
+    $('#front').innerHTML = lab + en + '<div class="hint">How do you say it in French?</div>';
+    $('#back').innerHTML = lab + fr + '<div class="small">' + esc(cur.en) + '</div>' + spk;
+  } else {
+    $('#front').innerHTML = lab + fr + '<div class="hint">What does it mean?</div>' + spk;
+    $('#back').innerHTML = lab + en + '<div class="small" lang="fr">' + esc(clean(cur.fr)) + '</div>' + spk;
+  }
+  $('#acts').innerHTML = shown
+    ? '<button class="no" id="bNo">✗ Got it wrong</button><button class="yes" id="bYes">✓ Got it right</button>'
+    : '<button class="reveal" id="bShow">Show answer</button>';
+}
+function reveal() {
+  if (!cur || shown) return;
+  shown = true; $('#card').classList.add('flip'); renderCard();
+  if (S.set.auto) say(cur.fr);
+}
+function answer(ok) {
+  if (!cur || !shown) return;
+  const prev = S.prog[cur.k] ? { ...S.prog[cur.k] } : null;
+  last = { k: cur.k, prev, day: today(), card: cur, ok };
+  const p = S.prog[cur.k] || { b: 1, c: 0, w: 0 };
+  if (ok) { p.b = S.prog[cur.k] ? Math.min(5, p.b + 1) : 2; p.c++; }
+  else { p.b = 1; p.w++; }
+  p.t = Date.now();
+  S.prog[cur.k] = p;
+  S.days[today()] = (S.days[today()] || 0) + 1;
+  sess.n++; if (ok) sess.ok++;
+  save();
+  recent = [cur.k, ...recent].slice(0, Math.min(3, Math.max(0, deck().length - 1)));
+  $('#undo').hidden = false;
+  toast(ok ? (p.b === 5 ? 'Mastered! ⭐' : 'Box ' + p.b + ' of 5') : 'Back to box 1. It will come up again soon.');
+  streak(); next();
+}
+function undo() {
+  if (!last) return;
+  if (last.prev) S.prog[last.k] = last.prev; else delete S.prog[last.k];
+  S.days[last.day] = Math.max(0, (S.days[last.day] || 1) - 1);
+  sess.n--; if (last.ok) sess.ok--;
+  save();
+  cur = last.card; shown = true; last = null; recent = recent.slice(1);
+  $('#undo').hidden = true; toast('Undone');
+  $('#card').classList.add('flip'); renderCard(); streak();
+}
+let tt;
+function toast(m) { $('#toast').textContent = m; clearTimeout(tt); tt = setTimeout(() => $('#toast').textContent = '', 2500); }
+function streak() {
+  let n = 0; const d = new Date();
+  if (!S.days[today()]) d.setDate(d.getDate() - 1);
+  for (;;) {
+    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    if (S.days[k]) { n++; d.setDate(d.getDate() - 1); } else break;
+  }
+  $('#streak').textContent = '🔥 ' + n + (n === 1 ? ' day' : ' days');
+}
+
+// ---------- speech ----------
+let voice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang));
+  voice = vs.find(v => /fr[-_]FR/i.test(v.lang) && /Amélie|Thomas|Audrey|Marie|Google/i.test(v.name)) || vs.find(v => /fr[-_]FR/i.test(v.lang)) || vs[0] || null;
+  const m = $('#voiceMsg');
+  if (m) m.textContent = voice ? 'Voice: ' + voice.name + ' (' + voice.lang + ')' : 'No French voice found yet. On iPhone, add one in Settings → Accessibility → Spoken Content → Voices → French.';
+}
+function say(fr) {
+  try {
+    if (!('speechSynthesis' in window)) return toast('Audio is not available here');
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(spoken(fr));
+    u.lang = 'fr-FR'; if (voice) u.voice = voice; u.rate = 0.9;
+    speechSynthesis.speak(u);
+  } catch (e) { toast('Audio is not available here'); }
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+// ---------- topics view ----------
+function renderTopics() {
+  const ws = words(), sel = S.set.topics;
+  $('#tps').innerHTML = topicsOf(ws).map(t => {
+    const n = ws.filter(w => w.tp === t);
+    const m = n.filter(w => (S.prog[w.id + '>ef'] || {}).b === 5).length;
+    return '<button class="tp' + (sel.includes(t) ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '<small>' + n.length + ' words · ' + m + ' mastered</small><span class="bar"><b style="width:' + (100 * m / n.length) + '%"></b></span></button>';
+  }).join('');
+  document.querySelectorAll('#dir button').forEach(b => b.classList.toggle('on', b.dataset.d === S.set.dir));
+}
+
+// ---------- stats view ----------
+function renderStats() {
+  const ws = words(), cards = deckAll();
+  const box = [0,0,0,0,0,0];
+  let c = 0, w = 0;
+  for (const k of cards) { const p = S.prog[k]; if (p) { box[p.b]++; c += p.c; w += p.w; } else box[0]++; }
+  const seen = cards.length - box[0];
+  const days = Object.keys(S.days).sort().slice(-7);
+  const tricky = Object.entries(S.prog).filter(([, p]) => p.w > 0)
+    .sort((a, b) => (b[1].w / (b[1].c + b[1].w) - a[1].w / (a[1].c + a[1].w)) || b[1].w - a[1].w).slice(0, 12);
+  const byId = Object.fromEntries(ws.map(x => [x.id, x]));
+  const mx = Math.max(1, ...box.slice(1));
+  $('#v-stats').innerHTML =
+    '<div class="panel"><h2>' + (box[5] ? box[5] + ' word' + (box[5] === 1 ? '' : 's') + ' mastered' : 'Your progress') + '</h2><p>A word is mastered after five right answers in a row. One wrong answer sends it back to box 1.</p>' +
+    '<div class="big"><div><b>' + seen + '</b><span>of ' + cards.length + ' cards seen</span></div><div><b>' + (c + w ? Math.round(100 * c / (c + w)) : 0) + '%</b><span>answers right</span></div><div><b>' + (c + w) + '</b><span>cards practised</span></div></div>' +
+    '<div class="boxes">' + [1,2,3,4,5].map(i => '<div><em>' + box[i] + '</em><i style="height:' + (box[i] / mx * 100) + '%"></i>' + (i === 5 ? 'Mastered' : 'Box ' + i) + '</div>').join('') + '</div>' +
+    '<p style="margin-top:8px">Box 1 words come up about 30 times as often as mastered ones.</p></div>' +
+    '<div class="panel"><h2>Trickiest words</h2>' + (tricky.length ? '<p>Missed most often. These come up more until they stick.</p>' + tricky.map(([k, p]) => {
+      const [id, d] = k.split('>'); const x = byId[id]; if (!x) return '';
+      return '<div class="tr"><span>' + esc(x.en) + ' <small>' + (d === 'fe' ? 'FR → EN' : '') + '</small></span><span lang="fr">' + esc(clean(x.fr)) + ' <small>' + p.w + '✗ ' + p.c + '✓</small></span></div>';
+    }).join('') : '<p>None yet. Mark a few cards and the hard ones show up here.</p>') + '</div>' +
+    '<div class="panel"><h2>Last 7 days</h2>' + (days.length ? days.map(d => '<div class="tr"><span>' + new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + '</span><span>' + S.days[d] + ' cards</span></div>').join('') : '<p>Nothing yet.</p>') + '</div>';
+}
+const deckAll = () => { const out = []; for (const w of words()) { out.push(w.id + '>ef'); if (S.set.dir !== 'ef' || S.prog[w.id + '>fe']) out.push(w.id + '>fe'); } return out; };
+
+// ---------- words view ----------
+function renderWords() {
+  const ws = words(), q = $('#q').value.trim().toLowerCase();
+  $('#wcount').textContent = ws.length + ' words in ' + topicsOf(ws).length + ' topics' + (S.words ? ' (your own list)' : ' (built-in Year 7–8 list)') + '. Dots show how well each is known.';
+  const f = q ? ws.filter(w => (w.en + ' ' + w.fr + ' ' + w.tp).toLowerCase().includes(q)) : ws;
+  let html = '', tp = null;
+  for (const w of f.slice(0, 400)) {
+    if (w.tp !== tp) { tp = w.tp; html += '<div style="margin:14px 0 4px;font-weight:700;color:var(--soft);font-size:14px">' + esc(tp) + '</div>'; }
+    const p = S.prog[w.id + '>ef'];
+    html += '<div class="tr"><span>' + esc(w.en) + '</span><span lang="fr">' + esc(clean(w.fr)) + (gender(w.fr) ? ' <small>(' + gender(w.fr) + ')</small>' : '') + ' ' + (p ? dots(p.b) : '') + '</span></div>';
+  }
+  $('#wl').innerHTML = html || '<p>No matches.</p>';
+}
+function parse(txt) {
+  const out = [], bad = [];
+  for (let line of txt.split(/\r?\n/)) {
+    line = line.trim(); if (!line) continue;
+    let p = line.includes('\t') ? line.split('\t') : line.includes('|') ? line.split('|') : line.split(',');
+    p = p.map(s => s.trim()).filter((s, i) => s || i < 2);
+    if (p.length < 2 || !p[0] || !p[1]) { bad.push(line); continue; }
+    const en = p[0], tp = p.length >= 3 ? p[p.length - 1] : 'My words', fr = p.length >= 3 ? p.slice(1, -1).join(', ') : p[1];
+    out.push([en, fr, tp]);
+  }
+  return { out, bad };
+}
+function importWords(replace) {
+  const { out, bad } = parse($('#imp').value);
+  if (!out.length) { $('#impMsg').textContent = 'No words found. Use one line per word: english, french, topic'; return; }
+  const go = () => {
+    const base = replace ? [] : (S.words || SEED).slice();
+    const have = new Set(base.map(r => r[0] + '|' + r[1]));
+    let added = 0; for (const r of out) if (!have.has(r[0] + '|' + r[1])) { base.push(r); have.add(r[0] + '|' + r[1]); added++; }
+    S.words = base; save(); $('#imp').value = '';
+    $('#impMsg').textContent = 'Added ' + added + ' word' + (added === 1 ? '' : 's') + (bad.length ? '. Skipped ' + bad.length + ' line(s) I could not read.' : '.');
+    S.set.topics = S.set.topics.filter(t => topicsOf(words()).includes(t)); save();
+    renderWords(); next();
+  };
+  if (replace) ask('Replace the whole list?', 'Your ' + out.length + ' words will replace the current list. Progress on words that stay is kept.', 'Replace', go); else go();
+}
+
+// ---------- backup ----------
+const backup = () => JSON.stringify({ app: 'motamot', saved: new Date().toISOString(), ...S });
+function restore(txt) {
+  try {
+    const d = JSON.parse(txt);
+    if (!d || typeof d.prog !== 'object') throw 0;
+    ask('Restore this backup?', 'It replaces the progress on this phone with the backup (' + Object.keys(d.prog).length + ' cards practised).', 'Restore', () => {
+      delete d.app; delete d.saved;
+      try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+      mem = d; S = load(); save(); streak(); next(); $('#bkMsg').textContent = 'Backup restored.';
+    });
+  } catch (e) { $('#bkMsg').textContent = "That doesn't look like a Mot à mot backup."; }
+}
+
+// ---------- modal (no browser dialogs) ----------
+function ask(t, p, yes, fn) {
+  $('#mT').textContent = t; $('#mP').textContent = p;
+  $('#mB').innerHTML = '<button class="btn" id="mY"></button><button class="btn2" id="mN">Cancel</button>';
+  $('#mY').textContent = yes;
+  $('#modal').classList.add('on');
+  $('#mY').onclick = () => { $('#modal').classList.remove('on'); fn(); };
+  $('#mN').onclick = () => $('#modal').classList.remove('on');
+}
+
+// ---------- navigation ----------
+function show(v) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'topics') renderTopics();
+  if (v === 'stats') renderStats();
+  if (v === 'words') renderWords();
+  if (v === 'settings') { $('#auto').checked = S.set.auto; pickVoice(); }
+  if (v === 'practice') renderCard();
+  window.scrollTo(0, 0);
+}
+
+// ---------- events ----------
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-say]')) { e.stopPropagation(); say(cur.fr); return; }
+  const id = e.target.closest('button') && e.target.closest('button').id;
+  if (id === 'bShow') reveal();
+  if (id === 'bYes') answer(true);
+  if (id === 'bNo') answer(false);
+}, true);
+$('#card').addEventListener('click', e => { if (!e.target.closest('[data-say]')) reveal(); });
+$('#undo').onclick = undo;
+document.addEventListener('keydown', e => {
+  if (!$('#v-practice').classList.contains('on') || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); shown ? null : reveal(); }
+  if (shown && (e.key === 'ArrowRight' || e.key === '2')) answer(true);
+  if (shown && (e.key === 'ArrowLeft' || e.key === '1')) answer(false);
+});
+$('#tps').onclick = e => {
+  const b = e.target.closest('.tp'); if (!b) return;
+  const t = b.dataset.t, s = S.set.topics;
+  S.set.topics = s.includes(t) ? s.filter(x => x !== t) : [...s, t];
+  save(); recent = []; renderTopics(); next();
+};
+$('#allT').onclick = () => { S.set.topics = []; save(); renderTopics(); next(); };
+$('#dir').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.set.dir = b.dataset.d; save(); recent = []; renderTopics(); next(); };
+$('#q').oninput = renderWords;
+$('#addW').onclick = () => importWords(false);
+$('#repW').onclick = () => importWords(true);
+$('#restoreW').onclick = () => ask('Restore the built-in list?', 'Your added words will be removed. Progress on built-in words is kept.', 'Restore list', () => { S.words = null; S.set.topics = []; save(); renderWords(); next(); });
+$('#auto').onchange = e => { S.set.auto = e.target.checked; save(); };
+$('#dl').onclick = () => {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([backup()], { type: 'application/json' }));
+    a.download = 'mot-a-mot-backup-' + today() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    $('#bkMsg').textContent = 'Saved. On iPhone, choose "Save to Files" or share it to yourself.';
+  } catch (e) { $('#bkMsg').textContent = 'Saving a file is blocked here. Use Copy backup instead.'; }
+};
+$('#cp').onclick = async () => {
+  try { await navigator.clipboard.writeText(backup()); $('#bkMsg').textContent = 'Copied. Paste it into Notes or an email to keep it safe.'; }
+  catch (e) { $('#paste').value = backup(); $('#bkMsg').textContent = 'Copy was blocked, so the backup is in the box below. Select it and copy.'; }
+};
+$('#file').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(restore); e.target.value = ''; };
+$('#rs').onclick = () => restore($('#paste').value);
+$('#reset').onclick = () => ask('Reset all progress?', 'Every word goes back to new. This cannot be undone unless you have a backup.', 'Reset', () => { S.prog = {}; S.days = {}; save(); sess = { n: 0, ok: 0 }; last = null; $('#undo').hidden = true; streak(); next(); show('practice'); });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+
+streak(); next();
+}
+</script>
+</body>
+</html>
