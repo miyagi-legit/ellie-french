@@ -268,11 +268,18 @@ function pick() {
   if (!all.length) return null;
   const seen = all.filter(c => S.prog[c.k]);
   const unseen = all.filter(c => !S.prog[c.k]);
-  const due = seen.filter(c => isDue(S.prog[c.k]));
+  const n = S.n || 0;
+  const dueAll = seen.filter(c => isDue(S.prog[c.k]));
+  // a word marked Wrong waits a few cards, then comes back later in the same session
+  const due = dueAll.filter(c => !(S.prog[c.k].wait > n));
+  // words missed earlier today come back first once their short wait is over
+  const redo = due.filter(c => S.prog[c.k].wd === today() && S.prog[c.k].b === 1);
   let pool = due.map(c => [c, W[S.prog[c.k].b] || 1]);
-  if (unseen.length && due.length < NEW_TARGET) {
+  if (redo.length && !redo.every(c => recent.includes(c.k))) pool = redo.map(c => [c, 1]);
+  else if (unseen.length && due.length < NEW_TARGET) {
     shuffle(unseen).slice(0, Math.max(NEW_MIN, NEW_TARGET - due.length)).forEach(c => pool.push([c, W[1]]));
   }
+  if (!pool.length && dueAll.length) pool = dueAll.map(c => [c, 1]);
   if (!pool.length) {
     if (!ahead) return null;
     pool = seen.slice().sort((a, b) => S.prog[a.k].due - S.prog[b.k].due).slice(0, 12).map(c => [c, 1]);
@@ -321,7 +328,9 @@ function renderCard() {
   $('#flag').hidden = false;
   $('#flag').textContent = (S.flags || {})[cur.id] ? '⚑ Flagged' : '⚑ Flag';
   $('#acts').innerHTML = shown
-    ? '<button class="no" id="bNo">✗ Wrong<small>see tomorrow</small></button><button class="mid" id="bWeek">Familiar<small>in 1 week</small></button><button class="yes" id="bMonth">Confident<small>in 1 month</small></button>'
+    ? (p && p.wd === today()
+      ? '<button class="no" id="bNo">✗ Wrong<small>again today</small></button><button class="mid" id="bWeek">Familiar<small>tomorrow</small></button><button class="yes" id="bMonth">Confident<small>tomorrow</small></button>'
+      : '<button class="no" id="bNo">✗ Wrong<small>today + tomorrow</small></button><button class="mid" id="bWeek">Familiar<small>in 1 week</small></button><button class="yes" id="bMonth">Confident<small>in 1 month</small></button>')
     : '<button class="reveal" id="bShow">Show answer</button>';
 }
 function reveal() {
@@ -335,9 +344,12 @@ function answer(r) {
   const prev = S.prog[cur.k] ? { ...S.prog[cur.k] } : null;
   last = { k: cur.k, prev, day: today(), card: cur, ok };
   const p = S.prog[cur.k] || { b: 0, c: 0, w: 0 };
-  if (r === 'wrong') { p.b = 1; p.w++; p.due = dueIn(1); }
-  else if (r === 'week') { p.b = Math.min(4, Math.max(2, p.b + 1)); p.c++; p.due = dueIn(7); }
-  else { p.b = Math.min(5, Math.max(4, p.b + 1)); p.c++; p.due = dueIn(30); }
+  S.n = (S.n || 0) + 1;
+  const missedToday = p.wd === today();
+  if (r === 'wrong') { p.b = 1; p.w++; p.wd = today(); p.due = Date.now(); p.wait = S.n + 5; }
+  else if (missedToday) { p.b = Math.min(p.b + 1, 2); p.c++; p.due = dueIn(1); p.wait = 0; }   // missed today: check it again tomorrow
+  else if (r === 'week') { p.b = Math.min(4, Math.max(2, p.b + 1)); p.c++; p.due = dueIn(7); p.wait = 0; }
+  else { p.b = Math.min(5, Math.max(4, p.b + 1)); p.c++; p.due = dueIn(30); p.wait = 0; }
   p.t = Date.now();
   S.prog[cur.k] = p;
   S.days[today()] = (S.days[today()] || 0) + 1;
@@ -345,7 +357,7 @@ function answer(r) {
   save();
   recent = [cur.k, ...recent].slice(0, Math.min(3, Math.max(0, deck().length - 1)));
   $('#undo').hidden = false;
-  toast(r === 'wrong' ? 'Back tomorrow' : r === 'week' ? 'Back in a week' : p.b === 5 ? 'Mastered! ⭐ Back in a month' : 'Back in a month');
+  toast(r === 'wrong' ? 'Back again in a few cards, and tomorrow' : missedToday ? 'Good! One more check tomorrow' : r === 'week' ? 'Back in a week' : p.b === 5 ? 'Mastered! ⭐ Back in a month' : 'Back in a month');
   streak(); next();
 }
 function undo() {
@@ -439,11 +451,11 @@ function renderStats() {
   const byId = Object.fromEntries(ws.map(x => [x.id, x]));
   const mx = Math.max(1, ...box.slice(1));
   $('#v-stats').innerHTML =
-    '<div class="panel"><h2>' + (box[5] ? box[5] + ' word' + (box[5] === 1 ? '' : 's') + ' mastered' : 'Your progress') + '</h2><p>Familiar moves a word up a box, Confident jumps it to box 4 or higher, and a word is mastered once you are confident twice. Wrong sends it back to box 1.</p>' +
+    '<div class="panel"><h2>' + (box[5] ? box[5] + ' word' + (box[5] === 1 ? '' : 's') + ' mastered' : 'Your progress') + '</h2><p>Familiar moves a word up a box, Confident jumps it to box 4 or higher, and a word is mastered once you are confident twice. Wrong sends it back to box 1: it returns a few cards later today, and again tomorrow.</p>' +
     '<div class="big"><div><b>' + seen + '</b><span>of ' + cards.length + ' cards seen</span></div><div><b>' + (c + w ? Math.round(100 * c / (c + w)) : 0) + '%</b><span>answers right</span></div><div><b>' + (c + w) + '</b><span>cards practised</span></div></div>' +
     '<div class="boxes">' + [1,2,3,4,5].map(i => '<div><em>' + box[i] + '</em><i style="height:' + (box[i] / mx * 100) + '%"></i>' + (i === 5 ? 'Mastered' : 'Box ' + i) + '</div>').join('') + '</div>' +
     '' + upcoming() + '</div>' +
-    '<div class="panel"><h2>Trickiest words</h2>' + (tricky.length ? '<p>Missed most often. Keep marking them Wrong and they come back every day until they stick.</p>' + tricky.map(([k, p]) => {
+    '<div class="panel"><h2>Trickiest words</h2>' + (tricky.length ? '<p>Missed most often. Wrong words come back later the same day and again the next day until they stick.</p>' + tricky.map(([k, p]) => {
       const [id, d] = k.split('>'); const x = byId[id]; if (!x) return '';
       return '<div class="tr"><span>' + esc(x.en) + ' <small>' + (d === 'fe' ? 'FR → EN' : '') + '</small></span><span lang="fr">' + esc(clean(x.fr)) + ' <small>' + p.w + '✗ ' + p.c + '✓</small></span></div>';
     }).join('') : '<p>None yet. Mark a few cards and the hard ones show up here.</p>') + '</div>' +
