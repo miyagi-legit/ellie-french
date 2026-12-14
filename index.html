@@ -170,7 +170,9 @@ label.sw input{width:24px;height:24px;accent-color:var(--red)}
   <div class="panel">
     <h2>Sound</h2>
     <label class="sw">Say the French when the card flips <input type="checkbox" id="auto"></label>
-    <p id="voiceMsg"></p>
+    <button class="btn2" id="testV">🔊 Test: "Bonjour, comment ça va ?"</button>
+    <p id="voiceMsg" style="margin-top:10px"></p>
+    <p>No sound on iPhone? Flip the silent switch off (or turn off Silent mode in Control Centre) and turn the volume up. Web pages play speech through the ringer channel, so silent mode mutes them.</p>
   </div>
   <div class="panel">
     <h2>Back up progress</h2>
@@ -369,24 +371,43 @@ function streak() {
 }
 
 // ---------- speech ----------
-let voice = null;
+// iOS Safari quirks handled here: voices load late, speak() straight after cancel() is dropped,
+// the engine can sit paused, Siri voices can't be chosen by web pages, and the first speak must come from a tap.
+const SS = 'speechSynthesis' in window ? window.speechSynthesis : null;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let voice = null, unlocked = false;
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 function pickVoice() {
-  if (!('speechSynthesis' in window)) return;
-  const vs = speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang));
-  voice = vs.find(v => /fr[-_]FR/i.test(v.lang) && /Amélie|Thomas|Audrey|Marie|Google/i.test(v.name)) || vs.find(v => /fr[-_]FR/i.test(v.lang)) || vs[0] || null;
+  if (!SS) return;
+  const vs = SS.getVoices().filter(v => /^fr/i.test(v.lang));
+  const fr = vs.filter(v => /fr[-_]FR/i.test(v.lang));
+  voice = fr.find(v => v.localService && /Amélie|Thomas|Audrey|Marie|Aurélie/i.test(v.name)) || fr.find(v => v.localService) || fr[0] || vs[0] || null;
   const m = $('#voiceMsg');
-  if (m) m.textContent = voice ? 'Voice: ' + voice.name + ' (' + voice.lang + ')' : 'No French voice found yet. On iPhone, add one in Settings → Accessibility → Spoken Content → Voices → French.';
+  if (m) m.textContent = voice ? 'French voice: ' + voice.name + ' (' + voice.lang + ')' : 'No French voice found yet. On iPhone, add one in Settings → Accessibility → Spoken Content → Voices → French.';
+}
+function unlock() {
+  if (unlocked || !SS) return; unlocked = true;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; SS.speak(u); } catch (e) {}
 }
 function say(fr) {
+  if (!SS || typeof SpeechSynthesisUtterance === 'undefined') return toast('Audio is not available here');
   try {
-    if (!('speechSynthesis' in window)) return toast('Audio is not available here');
-    speechSynthesis.cancel();
+    if (!voice) pickVoice();
     const u = new SpeechSynthesisUtterance(spoken(fr));
-    u.lang = 'fr-FR'; if (voice) u.voice = voice; u.rate = 0.9;
-    speechSynthesis.speak(u);
+    u.lang = 'fr-FR'; u.rate = 0.9; u.volume = 1;
+    // On iOS let the system pick its own French voice: forcing one it can't use plays nothing
+    if (voice && !IOS) u.voice = voice;
+    let started = false;
+    u.onstart = () => { started = true; };
+    u.onerror = ev => { if (ev.error !== 'interrupted' && ev.error !== 'canceled') toast('Sound error: ' + ev.error); };
+    const go = () => { SS.resume(); SS.speak(u); };
+    if (SS.speaking || SS.pending) { SS.cancel(); setTimeout(go, 60); } else go();
+    setTimeout(() => { if (!started && !SS.speaking) toast(IOS ? 'No sound? Turn off silent mode and turn the volume up.' : 'No sound? Check the volume.'); }, 1800);
   } catch (e) { toast('Audio is not available here'); }
 }
-if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+if (SS) { pickVoice(); SS.addEventListener ? SS.addEventListener('voiceschanged', pickVoice) : (SS.onvoiceschanged = pickVoice); setTimeout(pickVoice, 1000); }
+document.addEventListener('touchend', unlock, { once: true, passive: true });
+document.addEventListener('click', unlock, { once: true });
 
 // ---------- topics view ----------
 function renderTopics() {
@@ -569,6 +590,7 @@ $('#q').oninput = renderWords;
 $('#addW').onclick = () => importWords(false);
 $('#repW').onclick = () => importWords(true);
 $('#restoreW').onclick = () => ask('Restore the built-in list?', 'Your added words will be removed. Progress on built-in words is kept.', 'Restore list', () => { S.words = null; S.set.topics = []; save(); renderWords(); next(); });
+$('#testV').onclick = () => say("Bonjour, comment ça va ?");
 $('#auto').onchange = e => { S.set.auto = e.target.checked; save(); };
 $('#dl').onclick = () => {
   try {
